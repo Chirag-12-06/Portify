@@ -284,6 +284,23 @@ enum RagSourceType {
   PROFILE
 }
 
+enum RagQuestionCategory {
+  PROJECT
+  EXPERIENCE
+  CERTIFICATE
+  EDUCATION
+  PROFILE
+  GITHUB
+  LEETCODE
+}
+
+enum RagQuestionIntent {
+  CATEGORY_SPECIFIC
+  CROSS_CATEGORY
+  BROAD
+}
+
+
 model RagDocument {
   id           String        @id @default(cuid())
   sourceType   RagSourceType
@@ -316,12 +333,13 @@ model RagChunk {
 }
 
 model RagQuestion {
-  id          String   @id @default(uuid())
-  question    String   @db.Text
-  answer      String   @db.Text
+  id          String                @id @default(uuid())
+  question    String                @db.Text
+  answer      String                @db.Text
   embedding   Unsupported("vector(384)")?
-  category    String?  @db.VarChar(100)
-  isPublished Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  categories  RagQuestionCategory[] @default([])
+  intent      RagQuestionIntent?
+  isPublished Boolean               @default(false)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
 }

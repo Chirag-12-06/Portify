@@ -16,34 +16,39 @@ function containsTerm(question, term) {
   return regex.test(question);
 }
 
-function detectIntent(question) {
+function detectIntent(question, matchedSkills = [], matchedTechnologies = []) {
   const text = normalize(question);
 
-  const intent = {
-    github: Keywords.github.some((keyword) =>
-      containsTerm(text, normalize(keyword)),
-    ),
-
-    leetcode: Keywords.leetcode.some((keyword) =>
-      containsTerm(text, normalize(keyword)),
-    ),
-
-    project: Keywords.project.some((keyword) =>
-      containsTerm(text, normalize(keyword)),
-    ),
-
-    certificate: Keywords.certificate.some((keyword) =>
-      containsTerm(text, normalize(keyword)),
-    ),
-
-    experience: Keywords.experience.some((keyword) =>
-      containsTerm(text, normalize(keyword)),
-    ),
+  const categoryKeywords = {
+    GITHUB: Keywords.github,
+    LEETCODE: Keywords.leetcode,
+    PROJECT: Keywords.project,
+    CERTIFICATE: Keywords.certificate,
+    EXPERIENCE: Keywords.experience,
+    EDUCATION: Keywords.education,
+    PROFILE: Keywords.profile,
   };
 
-  intent.general = !Object.values(intent).some(Boolean);
+  const categories = Object.entries(categoryKeywords)
+    .filter(([category, keywords]) =>
+      keywords.some((keyword) => containsTerm(text, normalize(keyword))),
+    )
+    .map(([category]) => category);
 
-  return intent;
+  let intent;
+
+  if (categories.length > 0) {
+    intent = "CATEGORY_SPECIFIC";
+  } else if (matchedSkills.length > 0 || matchedTechnologies.length > 0) {
+    intent = "CROSS_CATEGORY";
+  } else {
+    intent = "BROAD";
+  }
+
+  return {
+    categories,
+    intent,
+  };
 }
 
 export async function matchTerms(question) {
@@ -75,8 +80,11 @@ export async function matchTerms(question) {
     containsTerm(normalizedQuestion, normalize(project.title)),
   );
 
+  const classification = detectIntent(question, matchedSkills, matchedTechnologies);
+
   return {
-    intent: detectIntent(question),
+    categories: classification.categories,
+    intent: classification.intent,
     skills: matchedSkills,
     technologies: matchedTechnologies,
     projects: matchedProjects,
