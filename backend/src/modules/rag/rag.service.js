@@ -9,11 +9,17 @@ import { generateEmbeddings } from "./services/core/indexing/embedding.service.j
  * @param {Object} data
  * @param {string} data.question
  * @param {string} data.answer
+ * @param {string[]} [data.categories=[]]
+ * @param {"CATEGORY_SPECIFIC" | "CROSS_CATEGORY" | "BROAD" | null} [data.intent=null]
  * @param {number[]} data.embedding
- * @param {string} [data.category]
  */
 
-export async function createQuestion({ question, answer, category = null }) {
+export async function createQuestion({
+  question,
+  answer,
+  categories = [],
+  intent = null,
+}) {
   if (!question?.trim()) {
     throw new Error("Question is required");
   }
@@ -39,6 +45,12 @@ export async function createQuestion({ question, answer, category = null }) {
   // Convert embedding array to PostgreSQL vector format
   const vector = `[${embedding.join(",")}]`;
 
+  // Prepare PostgreSQL enum array
+  const categoriesSql =
+    categories.length > 0
+      ? Prisma.sql`ARRAY[${Prisma.join(categories)}]::"RagQuestionCategory"[]`
+      : Prisma.sql`ARRAY[]::"RagQuestionCategory"[]`;
+
   // Insert question and embedding using raw SQL
   const [createdQuestion] = await prisma.$queryRaw`
     INSERT INTO "RagQuestion" (
@@ -46,7 +58,8 @@ export async function createQuestion({ question, answer, category = null }) {
       "question",
       "answer",
       "embedding",
-      "category",
+      "categories",
+      "intent",
       "isPublished",
       "createdAt",
       "updatedAt"
@@ -56,7 +69,8 @@ export async function createQuestion({ question, answer, category = null }) {
       ${normalizedQuestion},
       ${answer.trim()},
       ${vector}::vector,
-      ${category},
+      ${categoriesSql},
+      ${intent}::"RagQuestionIntent",
       true,
       NOW(),
       NOW()
@@ -65,7 +79,8 @@ export async function createQuestion({ question, answer, category = null }) {
       "id",
       "question",
       "answer",
-      "category",
+      "categories",
+      "intent",
       "isPublished",
       "createdAt",
       "updatedAt"
@@ -86,7 +101,8 @@ export async function getQuestions() {
       id: true,
       question: true,
       answer: true,
-      category: true,
+      intent: true,
+      categories: true,
       isPublished: true,
       createdAt: true,
       updatedAt: true,
@@ -106,6 +122,8 @@ export async function getQuestionById(id) {
 /**
  * Update an existing Q&A entry.
  */
+
+import { Prisma } from "@prisma/client";
 
 export async function updateQuestion(id, data) {
   const existingQuestion = await prisma.ragQuestion.findUnique({
@@ -137,6 +155,20 @@ export async function updateQuestion(id, data) {
     }
   }
 
+  // Prepare categories update only when provided
+  const categoriesSql =
+    data.categories !== undefined
+      ? data.categories.length > 0
+        ? Prisma.sql`ARRAY[${Prisma.join(data.categories)}]::"RagQuestionCategory"[]`
+        : Prisma.sql`ARRAY[]::"RagQuestionCategory"[]`
+      : Prisma.sql`"categories"`;
+
+  // Allow intent to explicitly become NULL
+  const intentSql =
+    data.intent !== undefined
+      ? Prisma.sql`${data.intent}::"RagQuestionIntent"`
+      : Prisma.sql`"intent"`;
+
   const updatedQuestions = await prisma.$queryRaw`
     UPDATE "RagQuestion"
     SET
@@ -148,10 +180,8 @@ export async function updateQuestion(id, data) {
         ${data.answer !== undefined ? data.answer.trim() : null},
         "answer"
       ),
-      "category" = COALESCE(
-        ${data.category !== undefined ? data.category : null},
-        "category"
-      ),
+      "categories" = ${categoriesSql},
+      "intent" = ${intentSql},
       "isPublished" = COALESCE(
         ${data.isPublished !== undefined ? data.isPublished : null},
         "isPublished"
@@ -166,7 +196,8 @@ export async function updateQuestion(id, data) {
       "id",
       "question",
       "answer",
-      "category",
+      "categories",
+      "intent",
       "isPublished",
       "createdAt",
       "updatedAt"

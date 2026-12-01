@@ -7,10 +7,7 @@ import Button from "../../../components/ui/Button";
 import FormActions from "../../../components/ui/Form/FormActions";
 import Checkbox from "../../../components/ui/Form/Checkbox";
 
-import {
-  ragQuestionSchema,
-  defaultValues,
-} from "../schemas/rag.schema";
+import { ragQuestionSchema, defaultValues } from "../schemas/rag.schema";
 
 import { useCreateRagQuestion } from "../hooks/useCreateRagQuestions";
 import { useUpdateRagQuestion } from "../hooks/useUpdateRagQuestions";
@@ -51,8 +48,7 @@ export default function RagQuestionForm({ question, onClose }) {
     }
   };
 
-  const isSubmitting =
-    createQuestion.isPending || updateQuestion.isPending;
+  const isSubmitting = createQuestion.isPending || updateQuestion.isPending;
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
@@ -80,23 +76,18 @@ export default function RagQuestionForm({ question, onClose }) {
         />
 
         {errors.answer?.message && (
-          <p className="text-sm text-red-500">
-            {errors.answer.message}
-          </p>
+          <p className="text-sm text-red-500">{errors.answer.message}</p>
         )}
       </div>
 
       <Input
-        label="Category"
+        label="Categories"
         placeholder="Projects, Skills, Experience..."
-        error={errors.category?.message}
-        {...register("category")}
+        error={errors.categories?.message}
+        {...register("categories")}
       />
 
-      <Checkbox
-        label="Published"
-        {...register("isPublished")}
-      />
+      <Checkbox label="Published" {...register("isPublished")} />
 
       <FormActions>
         <Button
@@ -114,8 +105,8 @@ export default function RagQuestionForm({ question, onClose }) {
           {isSubmitting
             ? "Saving..."
             : question
-            ? "Update Question"
-            : "Create Question"}
+              ? "Update Question"
+              : "Create Question"}
         </Button>
       </FormActions>
     </form>

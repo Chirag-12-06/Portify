@@ -58,7 +58,7 @@ export async function findSimilarQuestion(question) {
     id: match.id,
     question: match.question,
     answer: match.answer,
-    category: match.category,
+    category: match.categories,
     similarity,
   };
 }

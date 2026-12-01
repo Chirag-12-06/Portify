@@ -9,11 +9,7 @@ import {
   EmptyState,
 } from "../../../components/ui/Table";
 
-export default function RagQuestionTable({
-  questions,
-  onEdit,
-  onDelete,
-}) {
+export default function RagQuestionTable({ questions, onEdit, onDelete }) {
   if (!questions.length) {
     return (
       <EmptyState
@@ -43,15 +39,11 @@ export default function RagQuestionTable({
         {questions.map((question) => (
           <TableRow key={question.id}>
             <TableCell>
-              <p className="font-medium line-clamp-2">
-                {question.question}
-              </p>
+              <p className="font-medium line-clamp-2">{question.question}</p>
             </TableCell>
 
             <TableCell>
-              {question.category || (
-                <span className="text-slate-400">—</span>
-              )}
+              {question.categories || <span className="text-slate-400">—</span>}
             </TableCell>
 
             <TableCell>
