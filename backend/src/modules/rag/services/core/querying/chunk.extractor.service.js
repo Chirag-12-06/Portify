@@ -1,26 +1,27 @@
 import {
   searchSimilarChunks,
-  searchChunksByProjectIds,
+  searchChunksForProjects,
+  searchChunksForCertificates,
   searchChunksBySkillIds,
   searchChunksByTechnologyIds,
-  searchChunksByCertificateIds,
-  searchChunksByCertificateSkillIds,
 } from "./chunk.search.service.js";
 
 import { generateEmbeddings } from "../indexing/embedding.service.js";
 
 export async function chunksExtractor(matches, question) {
-  const { intent, skills, technologies, projects, certificates = [] } =
-    matches;
+  const {
+    categories,
+    intent,
+    skills,
+    technologies,
+    projects,
+    certificates = [],
+  } = matches;
 
   let chunks = [];
 
-  const projectIds = projects.map((project) => project.id);
   const skillIds = skills.map((skill) => skill.id);
   const technologyIds = technologies.map((tech) => tech.id);
-  const certificateIds = certificates.map(
-    (certificate) => certificate.id,
-  );
 
   // Helper to merge results without duplicate chunks
   function mergeChunks(newChunks) {
@@ -36,34 +37,15 @@ export async function chunksExtractor(matches, question) {
 
   // 1. Explicit project intent
   if (intent.project) {
-    let projectChunks = [];
-
-    if (projectIds.length > 0) {
-      projectChunks = await searchChunksByProjectIds(projectIds);
-    } else if (skillIds.length > 0) {
-      projectChunks = await searchChunksBySkillIds(skillIds);
-    } else if (technologyIds.length > 0) {
-      projectChunks = await searchChunksByTechnologyIds(technologyIds);
-    }
-
+    const projectIds = projects.map((project) => project.id);
+    const projectChunks = await searchChunksForProjects(projectIds);
     mergeChunks(projectChunks);
   }
 
   // 2. Explicit certificate intent
   if (intent.certificate) {
-    let certificateChunks = [];
-
-    if (certificateIds.length > 0) {
-      certificateChunks =
-        await searchChunksByCertificateIds(certificateIds);
-    } else if (skillIds.length > 0) {
-      certificateChunks =
-        await searchChunksByCertificateSkillIds(skillIds);
-    } else {
-      // Add a function to retrieve all certificate chunks
-      certificateChunks = await searchAllCertificateChunks();
-    }
-
+    const certificateIds = certificates.map((certificate) => certificate.id);
+    const certificateChunks = await searchChunksForCertificates(certificateIds);
     mergeChunks(certificateChunks);
   }
 
@@ -83,7 +65,7 @@ export async function chunksExtractor(matches, question) {
     if (skillIds.length > 0 || technologyIds.length > 0) {
       const [projectChunks, certificateChunks] = await Promise.all([
         skillIds.length > 0
-          ? searchChunksBySkillIds(skillIds)
+          ? searchChunksBySkillIds(skillIds, categories)
           : Promise.resolve([]),
 
         skillIds.length > 0
@@ -112,4 +94,3 @@ export async function chunksExtractor(matches, question) {
 
   return chunks;
 }
-

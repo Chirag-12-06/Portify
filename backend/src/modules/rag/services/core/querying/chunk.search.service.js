@@ -1,6 +1,6 @@
 import prisma from "../../../../../lib/prisma.js";
 
-const TOP_K = 5;
+const TOP_K = 7;
 
 /**
  * Semantic/vector search.
@@ -38,20 +38,21 @@ export async function searchSimilarChunks(queryEmbedding, limit = TOP_K) {
 }
 
 /**
- * Retrieve all chunks belonging to specific projects.
+ * Retrieve RAG chunks for a given source type.
+ * If IDs are provided, retrieve only matching documents.
+ * Otherwise, retrieve all documents of that source type.
  */
-export async function searchChunksByProjectIds(projectIds) {
-  if (!projectIds || projectIds.length === 0) {
-    return [];
-  }
-
+async function searchChunksBySourceType(sourceType, sourceIds = []) {
   return prisma.ragChunk.findMany({
     where: {
       document: {
-        sourceType: "PROJECT",
-        sourceId: {
-          in: projectIds,
-        },
+        sourceType,
+
+        ...(sourceIds.length > 0 && {
+          sourceId: {
+            in: sourceIds,
+          },
+        }),
       },
     },
 
@@ -74,145 +75,129 @@ export async function searchChunksByProjectIds(projectIds) {
       chunkIndex: "asc",
     },
   });
+}
+
+/**
+ * Retrieve project chunks.
+ */
+export async function searchChunksForProjects(projectIds = []) {
+  return searchChunksBySourceType("PROJECT", projectIds);
+}
+
+/**
+ * Retrieve certificate chunks.
+ */
+export async function searchChunksForCertificates(certificateIds = []) {
+  return searchChunksBySourceType("CERTIFICATE", certificateIds);
 }
 
 /**
  * Find projects associated with the given skills,
  * then retrieve their RAG chunks.
  */
-export async function searchChunksBySkillIds(skillIds) {
+export async function searchChunksBySkillIds(skillIds, categories) {
   if (!skillIds || skillIds.length === 0) {
     return [];
   }
 
-  const projects = await prisma.project.findMany({
-    where: {
-      skills: {
-        some: {
-          skillId: {
-            in: skillIds,
+  const categoryConfig = {
+    PROJECT: {
+      model: prisma.project,
+      relation: "skills",
+      idField: "id",
+      retrieveChunks: searchChunksForProjects,
+    },
+
+    CERTIFICATE: {
+      model: prisma.certificate,
+      relation: "skills",
+      idField: "id",
+      retrieveChunks: searchChunksForCertificates,
+    },
+
+    // Add more categories here later.
+    // EXPERIENCE: { ... },
+    // EDUCATION: { ... },
+  };
+
+  const results = await Promise.all(
+    categories
+      .filter((category) => categoryConfig[category])
+      .map(async (category) => {
+        const config = categoryConfig[category];
+
+        const records = await config.model.findMany({
+          where: {
+            [config.relation]: {
+              some: {
+                skillId: {
+                  in: skillIds,
+                },
+              },
+            },
           },
-        },
-      },
-    },
+          select: {
+            [config.idField]: true,
+          },
+        });
 
-    select: {
-      id: true,
-    },
-  });
+        const ids = records.map((record) => record[config.idField]);
 
-  const projectIds = projects.map((project) => project.id);
+        return config.retrieveChunks(ids);
+      }),
+  );
 
-  if (projectIds.length === 0) {
-    return [];
-  }
-
-  return searchChunksByProjectIds(projectIds);
+  return results.flat();
 }
 
 /**
  * Find projects associated with the given technologies,
  * then retrieve their RAG chunks.
  */
-export async function searchChunksByTechnologyIds(technologyIds) {
+export async function searchChunksByTechnologyIds(technologyIds, categories) {
   if (!technologyIds || technologyIds.length === 0) {
     return [];
   }
 
-  const projects = await prisma.project.findMany({
-    where: {
-      techs: {
-        some: {
-          techId: {
-            in: technologyIds,
+  const categoryConfig = {
+    PROJECT: {
+      model: prisma.project,
+      relation: "techs",
+      idField: "id",
+      retrieveChunks: searchChunksForProjects,
+    },
+
+    // Add more categories here later.
+    // EXPERIENCE: { ... },
+    // EDUCATION: { ... },
+  };
+
+  const results = await Promise.all(
+    categories
+      .filter((category) => categoryConfig[category])
+      .map(async (category) => {
+        const config = categoryConfig[category];
+
+        const records = await config.model.findMany({
+          where: {
+            [config.relation]: {
+              some: {
+                techId: {
+                  in: technologyIds,
+                },
+              },
+            },
           },
-        },
-      },
-    },
-
-    select: {
-      id: true,
-    },
-  });
-
-  const projectIds = projects.map((project) => project.id);
-
-  if (projectIds.length === 0) {
-    return [];
-  }
-
-  return searchChunksByProjectIds(projectIds);
-}
-
-/**
- * Retrieve chunks belonging to specific certificates.
- */
-export async function searchChunksByCertificateIds(certificateIds) {
-  if (!certificateIds || certificateIds.length === 0) {
-    return [];
-  }
-
-  return prisma.ragChunk.findMany({
-    where: {
-      document: {
-        sourceType: "CERTIFICATE",
-        sourceId: {
-          in: certificateIds,
-        },
-      },
-    },
-
-    select: {
-      id: true,
-      documentId: true,
-      content: true,
-      chunkIndex: true,
-
-      document: {
-        select: {
-          sourceType: true,
-          sourceId: true,
-          title: true,
-        },
-      },
-    },
-
-    orderBy: {
-      chunkIndex: "asc",
-    },
-  });
-}
-
-/**
- * Find certificates associated with the given skills,
- * then retrieve their RAG chunks.
- */
-export async function searchChunksByCertificateSkillIds(skillIds) {
-  if (!skillIds || skillIds.length === 0) {
-    return [];
-  }
-
-  const certificates = await prisma.certificate.findMany({
-    where: {
-      skills: {
-        some: {
-          skillId: {
-            in: skillIds,
+          select: {
+            [config.idField]: true,
           },
-        },
-      },
-    },
+        });
 
-    select: {
-      id: true,
-    },
-  });
+        const ids = records.map((record) => record[config.idField]);
 
-  const certificateIds = certificates.map((certificate) => certificate.id);
+        return config.retrieveChunks(ids);
+      }),
+  );
 
-  if (certificateIds.length === 0) {
-    return [];
-  }
-
-  return searchChunksByCertificateIds(certificateIds);
+  return results.flat();
 }
