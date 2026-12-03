@@ -2,6 +2,7 @@ import {
   searchSimilarChunks,
   searchChunksForProjects,
   searchChunksForCertificates,
+  searchChunksForExperiences,
   searchChunksBySkillIds,
   searchChunksByTechnologyIds,
 } from "./chunk.search.service.js";
@@ -16,6 +17,7 @@ export async function chunksExtractor(matches, question) {
     technologies,
     projects,
     certificates = [],
+    experiences = [],
   } = matches;
 
   let chunks = [];
@@ -51,12 +53,8 @@ export async function chunksExtractor(matches, question) {
 
   // 3. Explicit experience intent
   if (intent.experience) {
-    let experienceChunks = [];
-
-    // Add experience-specific retrieval functions here.
-    // Example:
-    // experienceChunks = await searchChunksByExperienceSkillIds(skillIds);
-
+    const experienceIds = experiences.map((experience) => experience.id);
+    const experienceChunks = await searchChunksForExperiences(experienceIds);
     mergeChunks(experienceChunks);
   }
 

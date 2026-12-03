@@ -36,13 +36,14 @@ export async function generateExperienceDocument(experienceId) {
   const points = experience.points.map(({ content }) => `- ${content}`);
 
   const content = `
+Experience: ${experience.role} at ${experience.company}
+
 Company: ${experience.company}
-
 Role: ${experience.role}
-
 Location: ${experience.location ?? "N/A"}
 
 Duration: ${startDate} to ${endDate}
+Employment Status: ${experience.currentlyWorking ? "Currently Working" : "Former"}
 
 Responsibilities and Achievements:
 ${points.join("\n")}

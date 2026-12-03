@@ -92,6 +92,13 @@ export async function searchChunksForCertificates(certificateIds = []) {
 }
 
 /**
+ * Retrieve Experience chunks.
+ */
+export async function searchChunksForExperiences(experienceIds = []) {
+  return searchChunksBySourceType("EXPERIENCE", experienceIds);
+}
+
+/**
  * Find projects associated with the given skills,
  * then retrieve their RAG chunks.
  */

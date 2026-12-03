@@ -25,15 +25,23 @@ export async function generateProjectDocument(projectId) {
   const technologies = project.techs.map(({ tech }) => tech.name);
 
   const content = `
-Project: ${project.title}
+  Project: ${project.title}
 
-${project.shortDescription}
+  Short Description:
+  ${project.shortDescription}
 
-${project.fullDescription}
+  Full Description:
+  ${project.fullDescription}
 
-Project Year: ${project.projectYear}
+  Project Year: ${project.projectYear}
 
-Status: ${project.status}
+  Status: ${project.status}
+
+  Skills:
+  ${skills.join(", ")}
+
+  Technologies:
+  ${technologies.join(", ")}
 `.trim();
 
   return {
