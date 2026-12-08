@@ -1,6 +1,5 @@
-// Adjust this import to match your existing Prisma client location.
 import prisma from "../../lib/prisma.js";
-
+import { Prisma } from "@prisma/client";
 import { generateEmbeddings } from "./services/core/indexing/embedding.service.js";
 
 /**
@@ -122,9 +121,6 @@ export async function getQuestionById(id) {
 /**
  * Update an existing Q&A entry.
  */
-
-import { Prisma } from "@prisma/client";
-
 export async function updateQuestion(id, data) {
   const existingQuestion = await prisma.ragQuestion.findUnique({
     where: { id },
@@ -169,39 +165,46 @@ export async function updateQuestion(id, data) {
       ? Prisma.sql`${data.intent}::"RagQuestionIntent"`
       : Prisma.sql`"intent"`;
 
+  // Validate answer before executing the query
+  if (data.answer !== undefined) {
+    if (typeof data.answer !== "string" || !data.answer.trim()) {
+      throw new Error("Answer is required");
+    }
+  }
+
   const updatedQuestions = await prisma.$queryRaw`
-    UPDATE "RagQuestion"
-    SET
-      "question" = COALESCE(
-        ${data.question !== undefined ? data.question.trim() : null},
-        "question"
-      ),
-      "answer" = COALESCE(
-        ${data.answer !== undefined ? data.answer.trim() : null},
-        "answer"
-      ),
-      "categories" = ${categoriesSql},
-      "intent" = ${intentSql},
-      "isPublished" = COALESCE(
-        ${data.isPublished !== undefined ? data.isPublished : null},
-        "isPublished"
-      ),
-      "embedding" = COALESCE(
-        ${embedding ? `[${embedding.join(",")}]` : null}::vector,
-        "embedding"
-      ),
-      "updatedAt" = NOW()
-    WHERE "id" = ${id}
-    RETURNING
-      "id",
-      "question",
-      "answer",
-      "categories",
-      "intent",
-      "isPublished",
-      "createdAt",
-      "updatedAt"
-  `;
+  UPDATE "RagQuestion"
+  SET
+    "question" = COALESCE(
+      ${data.question !== undefined ? data.question.trim() : null},
+      "question"
+    ),
+    "answer" = COALESCE(
+      ${data.answer !== undefined ? data.answer.trim() : null},
+      "answer"
+    ),
+    "categories" = ${categoriesSql},
+    "intent" = ${intentSql},
+    "isPublished" = COALESCE(
+      ${data.isPublished !== undefined ? data.isPublished : null},
+      "isPublished"
+    ),
+    "embedding" = COALESCE(
+      ${embedding ? `[${embedding.join(",")}]` : null}::vector,
+      "embedding"
+    ),
+    "updatedAt" = NOW()
+  WHERE "id" = ${id}
+  RETURNING
+    "id",
+    "question",
+    "answer",
+    "categories",
+    "intent",
+    "isPublished",
+    "createdAt",
+    "updatedAt"
+`;
 
   if (!updatedQuestions.length) {
     throw new Error("Question not found");
