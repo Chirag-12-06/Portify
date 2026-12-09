@@ -18,7 +18,7 @@ class EmbeddingService:
         )
 
         # Preserve the old tokenizer's maximum sequence length.
-        self.embeddings.client.max_seq_length = 256
+        self.embeddings._client.max_seq_length = 256
 
     def generate_embeddings(self, texts: list[str]):
         if not texts:
